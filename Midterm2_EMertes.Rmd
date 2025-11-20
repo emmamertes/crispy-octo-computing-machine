@@ -1,0 +1,323 @@
+---
+title: "Midterm2_EMertes"
+output: html_document
+date: "2025-11-20"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r}
+library(tidyverse)
+library(ggthemes)
+library(maps)
+library(gridExtra)
+library(patchwork)
+library(ggplot2)
+library(dplyr)
+library(tidytext)
+library(stringr)
+library(textdata)
+
+production <- read.csv("https://github.com/mahsaashouri/STA309-Dataset/raw/refs/heads/main/Milk-Production-Consumption/milk-production-tonnes.csv") 
+consumption <- read.csv("https://github.com/mahsaashouri/STA309-Dataset/raw/refs/heads/main/Milk-Production-Consumption/per-capita-milk-consumption.csv")
+
+prod_cons <- merge(production, consumption, by = c("Entity", "Year", "Code")) %>%
+  filter(Entity %in% c("Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela")) 
+
+
+worldmap <- map_data("world") %>%
+  rename(Entity = region)
+
+production2021 <- production %>%
+  filter(Year == 2021) 
+  
+
+worldprod <- left_join(worldmap, production2021)
+```
+
+
+```{r}
+worldprodlabel <- worldprod %>%
+  filter(Entity %in% c("Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela"))
+
+consumption1961 <- consumption %>%
+  filter(Year == 1961) 
+
+consumption2021 <- consumption %>%
+  filter(Year == 2021) 
+
+worldcons <- left_join(worldmap, consumption2021)
+
+worldcons61 <- left_join(worldmap, consumption1961)
+
+
+worldconslabel <- worldcons %>%
+  filter(Entity %in% c("Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela"))
+
+worldconslabel61 <- worldcons61 %>%
+  filter(Entity %in% c("Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela"))
+
+
+
+SAcons <- consumption %>%
+  filter(Entity %in% c("Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Guyana", "Paraguay", "Peru", "Suriname", "Uruguay", "Venezuela"))
+
+consline <- SAcons %>%
+  filter(Entity == "Uruguay")
+
+```
+
+
+```{r}
+map1 <- ggplot(worldprodlabel) +
+  geom_polygon(aes(x = long, y = lat, group = group, fill = Milk.Production..tonnes.), color = "gray") +
+  scale_fill_gradient(low = "lightblue", high = "darkblue") +
+  coord_map() +
+  theme_map() +
+  theme(legend.position = "bottom") +
+  labs(title="Milk Production in\nSouth America in 2021",
+       fill="Milk Production (tonnes)")
+
+map2 <- ggplot(worldconslabel) +
+  geom_polygon(aes(x = long, y = lat, group = group, fill = Milk.consumption..kilograms.per.year.per.capita.), color = "gray") +
+  scale_fill_gradient(low = "pink", high = "red3") +
+  coord_map() +
+  theme_map() +
+  theme(legend.position = "bottom") +
+  labs(title="Milk Consumption in\nSouth America in 2021",
+       fill="Milk Consumption (kg)")
+
+map3 <- ggplot(worldconslabel61) +
+  geom_polygon(aes(x = long, y = lat, group = group, fill = Milk.consumption..kilograms.per.year.per.capita.), color = "gray") +
+  scale_fill_gradient(low = "pink", high = "red3") +
+  coord_map() +
+  theme_map() +
+  theme(legend.position = "bottom") +
+  labs(title="Milk Consumption in\nSouth America in 1961",
+       fill="Milk Consumption (kg)")
+
+plot1 <- ggplot(SAcons, aes(x = Year, y = Milk.consumption..kilograms.per.year.per.capita., group = Entity)) + 
+  geom_line(color = "gray40") +
+  geom_line(data = consline, linewidth = 0.8, color = "firebrick") +
+  geom_text(aes(label = "Uruguay"),color = "firebrick", data = filter(consline, Year == 2019), vjust = -1, size = 3.1, fontface = "bold", check_overlap = TRUE) +
+  labs(title = "Milk Consumption Per Year in South America\nFrom 1961 to 2022",
+       subtitle = "Uruguay had the largest consumption per year\nin 1961 and 2022",
+       y = "Milk Consumption per year (kg)",
+       x = "Year")+
+  theme_minimal() +
+  theme(legend.position = "none")
+
+
+ plot2 <- ggplot(filter(prod_cons, Entity == "Uruguay"), aes(x = Milk.consumption..kilograms.per.year.per.capita., y = Milk.Production..tonnes.)) + 
+   geom_point() +
+   geom_smooth(method = lm, se = FALSE) +
+   labs(title = "Relationship Between Milk Consumption\nand Milk Production in Uruguay\nbetween 1961 and 2022",
+        subtitle = "There is an overall positive correlation between\nmilk production and consumption",
+        y = "Milk Production (tonnes)",
+        x = "Milk Consumption per year (kg)")+
+   theme_minimal() +
+   theme(legend.position = "none")
+```
+
+
+
+```{r}
+dashboard <- (map1 + map3 + map2)/(plot1 + plot2) +
+  plot_layout(heights = c(2,1), widths = c(4,2,1)) +
+  plot_annotation(title = "Dairy Production and Consumption in South America")
+
+dashboard
+
+ggsave(plot = dashboard, filename = "dashboard.png", dpi = 300)
+```
+
+
+
+
+
+
+
+```{r}
+# Albums and Sentiment Data
+
+tswift <- read.csv("https://github.com/adashofdata/taylor_swift_data/raw/refs/heads/main/Taylor_Swift_Genius/taylor_swift_genius_data.csv")  
+
+folklore <- tswift %>%
+  filter(Album == "folklore")
+
+Lover <- tswift %>%
+  filter(Album == "Lover")
+
+stopwords <- get_stopwords()
+str(stopwords)
+
+
+folkloretidy <- folklore %>%
+  select(Album, Song.Name, Lyrics) %>%
+  unnest_tokens(word, Lyrics)
+
+Lovertidy <- Lover %>%
+  select(Album, Song.Name, Lyrics) %>%
+  unnest_tokens(word, Lyrics)
+
+folklore_pop_words <- folkloretidy %>%
+  anti_join(stopwords) %>%
+  group_by(word) %>%
+  summarize(N=n()) %>%
+  arrange(desc(N))
+
+Lover_pop_words <- Lovertidy %>%
+  anti_join(stopwords) %>%
+  group_by(word) %>%
+  summarize(N=n()) %>%
+  arrange(desc(N))
+
+tidy_both <- bind_rows(folkloretidy, Lovertidy) %>%
+  anti_join(stopwords)
+
+tswift_pop_words <- tidy_both %>%
+  group_by(Album, word) %>%
+  summarize(N=n()) %>%
+  arrange(desc(N)) %>%
+  slice(1:15)
+
+
+word_sentiments <- get_sentiments(lexicon = "afinn")
+word_sentiment <- get_sentiments("bing")
+
+albums_words <- tidy_both %>%
+  inner_join(word_sentiment, by = "word")
+
+albums_sentiment_summary <- albums_words %>%
+  group_by(Album, sentiment) %>%
+  summarize(N=n())
+
+albums_word_sentiment <- albums_sentiment_summary %>%
+  group_by(Album) %>%
+  mutate(Prop=N/sum(N))
+
+# Sentiment Analysis
+# p-value is less than 0.05 so there is a statistically significant difference
+
+albums_sentiment_wide <- albums_sentiment_summary %>%
+  select(Album, sentiment, N) %>%
+  pivot_wider(id_cols=Album,
+              names_from=sentiment,
+              values_from=N)
+
+chisq.test(albums_sentiment_wide[,2:3])
+
+#Spotify Data
+
+tswift_meta <- read.csv("https://github.com/adashofdata/taylor_swift_data/raw/refs/heads/main/Taylor_Swift_Spotify/taylor_swift_spotify_data.csv")
+
+meta_folklore <- tswift_meta %>%
+  filter(Album == "folklore")
+
+meta_Lover <- tswift_meta %>%
+  filter(Album == "Lover")  
+
+dancefolk <- meta_folklore %>%
+  select(Album, Song.Name, Danceability)
+
+dancelover <- meta_Lover %>%
+  select(Album, Song.Name, Danceability)
+
+energyfolk <- meta_folklore %>%
+  select(Album, Song.Name, Energy)
+
+energylover <- meta_Lover %>%
+  select(Album, Song.Name, Energy)
+
+energy <- full_join(energyfolk, energylover, by = c("Album", "Song.Name", "Energy"))
+
+dances <- full_join(dancefolk, dancelover, by = c("Album", "Song.Name", "Danceability"))
+
+
+
+Lover_words <- Lovertidy %>%
+  inner_join(word_sentiments, by = "word")
+
+
+Lover_words <- Lover_words %>%
+  group_by(Album, Song.Name) %>%
+  summarise(Avg = mean(value))
+
+folklore_words <- folkloretidy %>%
+  inner_join(word_sentiments, by = "word")
+
+
+folklore_words <- folklore_words %>%
+  group_by(Album, Song.Name) %>%
+  summarise(Avg = mean(value))
+
+both_words <- full_join(Lover_words, folklore_words, by = c("Album", "Song.Name", "Avg"))
+
+```
+
+
+
+```{r}
+wordcloud <- ggplot(tswift_pop_words, aes(label=word, size=N, color = Album)) +
+  geom_text_wordcloud() +
+  scale_size_area(max_size=10) +
+  theme_minimal() +
+  facet_wrap(Album~., ncol = 1) +
+  labs(title = "Most Common Words Used\nin Each Album")
+
+bar <- ggplot(albums_word_sentiment) +
+  geom_col(aes(x=Album, y=Prop, fill=sentiment)) +
+  scale_fill_brewer(palette="Blues") +
+  coord_cartesian(expand=F) +
+  annotate("text", x=2, y=0.8, label="Negative\nWords") +
+  annotate("text", x=1, y=0.2, label="Positive\nWords") +
+  labs(title="Proportion of Positive/Negative Words",
+       subtitle="Lover and folklore by Taylor Swift") +
+  theme_minimal() +
+  theme(axis.title=element_blank(),
+        legend.position="none")
+
+density <- ggplot(dances) +
+  geom_density(aes(x = Danceability, fill = Album), color = "gray60", bins = 30, alpha = 0.3) +
+  labs(title = "Density Plots of Danceability\nof Two Taylor Swift Albums", subtitle = "The songs on the Lover Album have\na higher sentiment and danceability", x = "Danceability", y = "Density")
+
+energyviolin <- ggplot(energy) +
+  geom_violin(aes(x=Album, y=Energy, fill = Album)) +
+  geom_boxplot(aes(x=Album, y=Energy), width=0.25) +
+  stat_summary(aes(x=Album, y=Energy), fun="mean",
+               geom="point", shape=20, size=1) +
+  labs(title = "Violin and Boxplot of Energy\nLevels of Two Taylor Swift Albums", subtitle = "Lover has more positive\nwords and a higher energy level", x = "Album", y = "Energy")
+  
+
+sentiment <- ggplot(both_words) +
+  geom_violin(aes(x=Album, y=Avg, fill = Album)) +
+  geom_boxplot(aes(x=Album, y=Avg), width=0.25) +
+  stat_summary(aes(x=Album, y=Avg), fun="mean",
+               geom="point", shape=20, size=1) +
+  labs(title = "Violin and Boxplot of Average\nsentiment of Two Taylor Swift Albums", subtitle = "The songs on the Lover Album have\na higher sentiment", x = "Album", y = "Sentiment")
+
+```
+
+```{r}
+
+tsdash <- 
+  wordcloud +
+  bar + 
+  sentiment +
+  density + 
+  energyviolin +
+  plot_annotation(title = "Analysis of Two Taylor Swift Albums: Lover and folklore")
+
+tsdash
+
+ggsave(plot = tsdash, filename = "tsdash.png", dpi = 300)
+```
+
